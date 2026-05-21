@@ -1,0 +1,232 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+  DATA_MANAGER
+}
+
+enum SchemeType {
+  CENTRAL
+  STATE
+  PRIVATE
+  CORPORATE_CSR
+}
+
+enum TrackerStatus {
+  INTERESTED
+  APPLIED
+  DOCUMENTS_SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  clerkId             String               @unique
+  name                String
+  email               String               @unique
+  language            String               @default("en")
+  role                Role                 @default(USER)
+  profileComplete     Boolean              @default(false)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  eligibilityProfile  EligibilityProfile?
+  bookmarks           Bookmark[]
+  applicationTrackers ApplicationTracker[]
+  notifications       Notification[]
+  reviews             Review[]
+  grievanceReports    GrievanceReport[]
+  mentorProfiles      MentorProfile[]
+}
+
+model EligibilityProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  age               Int?
+  income            String?
+  casteCategory     String?
+  gender            String?
+  disability        String?
+  education         String?
+  occupation        String?
+  state             String?
+  areaType          String?
+  minority          String?
+  bplCard           Boolean?
+  aadhaarLinked     Boolean?
+  firstGenLearner   Boolean?
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Scheme {
+  id                   String               @id @default(cuid())
+  slug                 String               @unique
+  name                 String
+  description          String
+  summary              String
+  benefits             Json
+  eligibilityCriteria  Json
+  requiredDocuments    Json
+  applicationProcess   Json
+  deadline             DateTime?
+  benefitAmount        Int?
+  schemeType           SchemeType
+  category             String
+  state                String?
+  gender               String?
+  minAge               Int?
+  maxAge               Int?
+  minIncome            Int?
+  maxIncome            Int?
+  casteCategories      String[]
+  source               String
+  sourceUrl            String
+  officialLink         String
+  verified             Boolean              @default(false)
+  active               Boolean              @default(true)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  lastSynced           DateTime?
+  translations         SchemeTranslation[]
+  categories           SchemeCategory[]
+  bookmarks            Bookmark[]
+  applicationTrackers  ApplicationTracker[]
+  notifications        Notification[]
+  reviews              Review[]
+  grievanceReports     GrievanceReport[]
+  mentorProfiles       MentorProfile[]
+}
+
+model SchemeTranslation {
+  id                   String @id @default(cuid())
+  schemeId             String
+  language             String
+  name                 String
+  description          String
+  summary              String
+  benefits             Json
+  eligibilityCriteria  Json
+  requiredDocuments    Json
+  applicationProcess   Json
+  scheme               Scheme @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+
+  @@unique([schemeId, language])
+}
+
+model Category {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  icon        String
+  description String
+  schemes     SchemeCategory[]
+}
+
+model SchemeCategory {
+  schemeId   String
+  categoryId String
+  scheme     Scheme   @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([schemeId, categoryId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  schemeId  String
+  notes     String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheme    Scheme   @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, schemeId])
+}
+
+model ApplicationTracker {
+  id        String        @id @default(cuid())
+  userId    String
+  schemeId  String
+  status    TrackerStatus @default(INTERESTED)
+  notes     String?
+  appliedAt DateTime?
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheme    Scheme        @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  type      String
+  read      Boolean  @default(false)
+  schemeId  String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheme    Scheme?  @relation(fields: [schemeId], references: [id], onDelete: SetNull)
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  userId    String
+  schemeId  String
+  rating    Int
+  text      String
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheme    Scheme       @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+}
+
+model SyncLog {
+  id           String   @id @default(cuid())
+  source       String
+  status       String
+  schemesCount Int
+  errorMessage String?
+  syncedAt     DateTime @default(now())
+}
+
+model GrievanceReport {
+  id              String   @id @default(cuid())
+  userId          String
+  schemeId        String?
+  issueType       String
+  description     String
+  status          String   @default("OPEN")
+  referenceNumber String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheme          Scheme?  @relation(fields: [schemeId], references: [id], onDelete: SetNull)
+}
+
+model MentorProfile {
+  id         String   @id @default(cuid())
+  userId     String
+  schemeId   String
+  state      String
+  experience String
+  available  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheme     Scheme   @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+}
